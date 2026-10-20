@@ -86,4 +86,76 @@ class Enums_PHP81_Test extends \PHPUnit\Framework\TestCase
         $this->assertSame(\Enums\IntBackedEnum::FOO, $result->intBackedEnums[0]);
         $this->assertSame(\Enums\IntBackedEnum::BAR, $result->intBackedEnums[1]);
     }
+
+    public function testInvalidBackedEnumValueThrowsJsonMapperException(): void
+    {
+        $jm = new JsonMapper();
+        $jm->bStrictObjectTypeChecking = true;
+
+        try {
+            $jm->map(
+                json_decode('{"stringBackedEnum": "foo", "intBackedEnum": 99}'),
+                new \Enums\ObjectWithEnum()
+            );
+        } catch (JsonMapper_Exception $e) {
+            $this->assertInstanceOf(ValueError::class, $e->getPrevious());
+        }
+
+        $this->expectException(JsonMapper_Exception::class);
+        $this->expectExceptionMessage('Invalid value 99 for enum');
+        $jm->map(
+            json_decode('{"stringBackedEnum": "foo", "intBackedEnum": 99}'),
+            new \Enums\ObjectWithEnum()
+        );
+    }
+
+    public function testWrongTypeForBackedEnumThrowsJsonMapperException(): void
+    {
+        $jm = new JsonMapper();
+        $jm->bStrictObjectTypeChecking = true;
+
+        try {
+            $jm->map(
+                json_decode('{"stringBackedEnum": "foo", "intBackedEnum": "abc"}'),
+                new \Enums\ObjectWithEnum()
+            );
+        } catch (JsonMapper_Exception $e) {
+            $this->assertInstanceOf(TypeError::class, $e->getPrevious());
+        }
+
+        $this->expectException(JsonMapper_Exception::class);
+        $this->expectExceptionMessage(
+            "Invalid value 'abc' for enum \\Enums\\IntBackedEnum"
+        );
+        $this->expectExceptionCode(0);
+        $jm->map(
+            json_decode('{"stringBackedEnum": "foo", "intBackedEnum": "abc"}'),
+            new \Enums\ObjectWithEnum()
+        );
+    }
+
+    public function testInvalidBackedEnumValueInArrayThrowsJsonMapperException(): void
+    {
+        $jm = new JsonMapper();
+        $jm->bStrictObjectTypeChecking = true;
+
+        try {
+            $jm->map(
+                json_decode('{"stringBackedEnums": ["foo", "nope"]}'),
+                new \Enums\ObjectWithEnumArray()
+            );
+        } catch (JsonMapper_Exception $e) {
+            $this->assertInstanceOf(ValueError::class, $e->getPrevious());
+        }
+
+        $this->expectException(JsonMapper_Exception::class);
+        $this->expectExceptionMessage(
+            "Invalid value 'nope' for enum \Enums\StringBackedEnum"
+        );
+        $this->expectExceptionCode(0);
+        $jm->map(
+            json_decode('{"stringBackedEnums": ["foo", "nope"]}'),
+            new \Enums\ObjectWithEnumArray()
+        );
+    }
 }
