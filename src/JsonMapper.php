@@ -255,6 +255,9 @@ class JsonMapper
                         . ' cannot be converted to ' . $type
                     );
                 }
+                $this->checkUnsupportedIntCasting(
+                    $type, $jvalue, 'class "' . $strClassName . '"'
+                );
                 settype($jvalue, $type);
                 $this->setProperty($object, $accessor, $jvalue);
                 continue;
@@ -423,6 +426,36 @@ class JsonMapper
     }
 
     /**
+     * Throws when casting an unrepresentable float to int, which emits E_WARNING in PHP 8.5+.
+     *
+     * @param string $type    The type of the property
+     * @param mixed  $jvalue  The value of the property
+     * @param string $context Human-readable target context for the error message
+     *
+     * @throws JsonMapper_Exception
+     */
+    protected function checkUnsupportedIntCasting(
+        string $type, mixed $jvalue, string $context
+    ): void {
+        if (PHP_VERSION_ID < 80500) { // backwards compatibility for older PHP versions
+            return;
+        }
+        // PHP 8.5: Casting an unrepresentable float to int emits E_WARNING
+        // https://wiki.php.net/rfc/warnings-php-8-5
+        if (($type === 'int' || $type === 'integer') && is_float($jvalue)) {
+            if (!is_finite($jvalue)
+                || $jvalue < PHP_INT_MIN
+                || $jvalue >= -(float) PHP_INT_MIN
+            ) {
+                throw new JsonMapper_Exception(
+                    'JSON property is of type float and cannot be converted to int'
+                    . ' in ' . $context
+                );
+            }
+        }
+    }
+
+    /**
      * Map an array
      *
      * @param mixed[]|object $json       JSON array structure from json_decode()
@@ -470,6 +503,11 @@ class JsonMapper
                     $array[$key] = null;
                 } else {
                     if ($this->isSimpleType($class)) {
+                        $this->checkUnsupportedIntCasting(
+                            $class,
+                            $jvalue,
+                            'property "' . ($parent_key ? $parent_key : '?') . '[' . $key . ']"'
+                        );
                         settype($jvalue, $class);
                         $array[$key] = $jvalue;
                     } else if ($this->bStrictObjectTypeChecking
